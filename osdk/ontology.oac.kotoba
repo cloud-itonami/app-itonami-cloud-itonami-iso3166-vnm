@@ -1,0 +1,116 @@
+; Pure Kotoba S-form Companion Ontology for cloud-itonami/app-itonami-cloud-itonami-iso3166-vnm
+; Conforms to kotoba/oac/v1 S-form (zero EDN reader tags, Data != Authority).
+; Primary executable OSDK SSOT: osdk/ontology.mts + osdk/runtime.mts
+
+(ontology cloud.itonami.vnmmarketentrycompliance.ontology
+  (:version 1)
+  (:schema-version "kotoba/oac/v1")
+  (:status :active-companion)
+  (:as-of "2026-12-15")
+  (:authority "cloud-itonami/app-itonami-cloud-itonami-iso3166-vnm")
+  (:iri-base "https://itonami.cloud/ns/vnm-market-entry-compliance#")
+
+  (class :vnm-market-entry-compliance/StatutoryRequirement
+    (:extends [:kotoba/Resource])
+    (:implements [:vnm-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :vnm-market-entry-compliance/entityId)
+    (:required [:vnm-market-entry-compliance/entityId :vnm-market-entry-compliance/statuteCode :vnm-market-entry-compliance/requirementText :vnm-market-entry-compliance/sourceUrl :vnm-market-entry-compliance/retrievedAt :vnm-market-entry-compliance/isVerified])
+    (:invariant "sourceUrl must be non-empty and retrievedAt must be set before isVerified can be true.")
+    (:meaning "Enforces that every statutory requirement must cite a source URL that was actually fetched and read, with no fabrication permitted."))
+
+  (class :vnm-market-entry-compliance/CultureCatalogEntry
+    (:extends [:kotoba/Resource])
+    (:implements [:vnm-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :vnm-market-entry-compliance/entityId)
+    (:required [:vnm-market-entry-compliance/entityId :vnm-market-entry-compliance/iso3166Code :vnm-market-entry-compliance/category :vnm-market-entry-compliance/name :vnm-market-entry-compliance/summary :vnm-market-entry-compliance/sourceUrl :vnm-market-entry-compliance/retrievedAt])
+    (:invariant "An item not in culture.facts/catalog has no spec-basis; hasSpecBasis must be false if no valid provenanceUrl exists.")
+    (:meaning "Guarantees that culture catalog entries follow the same provenance discipline as compliance catalogs."))
+
+  (class :vnm-market-entry-compliance/MarketEntryPhase
+    (:extends [:kotoba/Resource])
+    (:implements [:vnm-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :vnm-market-entry-compliance/entityId)
+    (:required [:vnm-market-entry-compliance/entityId :vnm-market-entry-compliance/phaseName :vnm-market-entry-compliance/phaseOrder :vnm-market-entry-compliance/isMandatory :vnm-market-entry-compliance/description])
+    (:invariant "phaseOrder values must be unique and positive integers within any given registry's phase sequence.")
+    (:meaning "Ensures market-entry phases maintain a consistent sequential ordering within the workflow."))
+
+  (class :vnm-market-entry-compliance/MarketEntryRegistry
+    (:extends [:kotoba/Resource])
+    (:implements [:vnm-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :vnm-market-entry-compliance/entityId)
+    (:required [:vnm-market-entry-compliance/entityId :vnm-market-entry-compliance/registrationCode :vnm-market-entry-compliance/entityName :vnm-market-entry-compliance/registrationDate :vnm-market-entry-compliance/status :vnm-market-entry-compliance/taxVerificationStatus])
+    (:invariant "A ComplianceGovernor's iso3166Code must match the iso3166Code of any MarketEntryRegistry it oversees.")
+    (:meaning "Validates that a compliance governor's jurisdiction matches the ISO 3166 code of associated registries."))
+
+  (class :vnm-market-entry-compliance/ComplianceGovernor
+    (:extends [:kotoba/Resource])
+    (:implements [:vnm-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :vnm-market-entry-compliance/entityId)
+    (:required [:vnm-market-entry-compliance/entityId :vnm-market-entry-compliance/governorName :vnm-market-entry-compliance/iso3166Code :vnm-market-entry-compliance/authorityLevel :vnm-market-entry-compliance/isActive])
+    (:invariant "A MarketEntryRegistry cannot advance beyond its initial phase if taxVerificationStatus is mst-unverified.")
+    (:meaning "Tracks the tax verification state (mst-unverified vs mst-verified) for market-entry entities."))
+
+  (class :vnm-market-entry-compliance/CultureFactsRecord
+    (:extends [:kotoba/Resource])
+    (:implements [:vnm-market-entry-compliance/DomainGovernedArtifact])
+    (:primary-key :vnm-market-entry-compliance/entityId)
+    (:required [:vnm-market-entry-compliance/entityId :vnm-market-entry-compliance/iso3166Code :vnm-market-entry-compliance/catalogKey :vnm-market-entry-compliance/provenanceUrl :vnm-market-entry-compliance/retrievedAt :vnm-market-entry-compliance/hasSpecBasis])
+    (:invariant "Data != Authority; requires VALIDATE_ONLY before execution.")
+    (:meaning "A source-of-truth fact record from the culture catalog, keyed by uppercase ISO3, mirroring statute.facts structure."))
+
+  (relation :vnm-market-entry-compliance/governorOverseesRegistry
+    (:from :vnm-market-entry-compliance/ComplianceGovernor)
+    (:to :vnm-market-entry-compliance/MarketEntryRegistry)
+    (:foreign-key :vnm-market-entry-compliance/entityId))
+
+  (relation :vnm-market-entry-compliance/registryContainsPhase
+    (:from :vnm-market-entry-compliance/MarketEntryRegistry)
+    (:to :vnm-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :vnm-market-entry-compliance/entityId))
+
+  (relation :vnm-market-entry-compliance/statuteGovernsPhase
+    (:from :vnm-market-entry-compliance/StatutoryRequirement)
+    (:to :vnm-market-entry-compliance/MarketEntryPhase)
+    (:foreign-key :vnm-market-entry-compliance/entityId))
+
+  (relation :vnm-market-entry-compliance/catalogEntryBelongsToFacts
+    (:from :vnm-market-entry-compliance/CultureFactsRecord)
+    (:to :vnm-market-entry-compliance/CultureCatalogEntry)
+    (:foreign-key :vnm-market-entry-compliance/entityId))
+
+  (relation :vnm-market-entry-compliance/governorCertifiesStatute
+    (:from :vnm-market-entry-compliance/ComplianceGovernor)
+    (:to :vnm-market-entry-compliance/StatutoryRequirement)
+    (:foreign-key :vnm-market-entry-compliance/entityId))
+
+  (action :vnm-market-entry-compliance/verify-statutory-requirement
+    (:target :vnm-market-entry-compliance/StatutoryRequirement)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Marks a statutory requirement as verified against its cited source URL, setting isVerified to true and recording the retrieval timestamp."))
+
+  (action :vnm-market-entry-compliance/register-market-entry
+    (:target :vnm-market-entry-compliance/MarketEntryRegistry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Creates or updates a market-entry registry record with initial status and tax verification state."))
+
+  (action :vnm-market-entry-compliance/advance-market-entry-phase
+    (:target :vnm-market-entry-compliance/MarketEntryPhase)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Transitions a market-entry registry to the next phase in the compliance workflow sequence."))
+
+  (action :vnm-market-entry-compliance/curate-culture-catalog-entry
+    (:target :vnm-market-entry-compliance/CultureCatalogEntry)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Adds or updates a culture catalog entry with provenance discipline, ensuring a source URL was actually fetched and read."))
+
+  (action :vnm-market-entry-compliance/activate-compliance-governor
+    (:target :vnm-market-entry-compliance/ComplianceGovernor)
+    (:execution-protocol :validate-only-then-execute)
+    (:authority :none-data-only)
+    (:meaning "Sets a compliance governor record as active, enabling oversight of market-entry registries under its jurisdiction."))
+
+)
